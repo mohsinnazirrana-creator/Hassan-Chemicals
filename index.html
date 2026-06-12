@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hassan Chemicals</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+/* Login Screen */
+#login-screen { position:fixed; inset:0; background:#f4f6f4; display:flex; align-items:center; justify-content:center; z-index:9999; }
+.login-box { background:white; border-radius:16px; padding:32px 28px; max-width:380px; width:90%; box-shadow:0 8px 32px rgba(0,0,0,0.12); text-align:center; }
+.login-box h2 { font-family:'Playfair Display',serif; color:#0F6E56; font-size:22px; margin-bottom:6px; }
+.login-box p { color:#888; font-size:13px; margin-bottom:24px; }
+.google-btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; background:white; font-size:14px; font-family:inherit; font-weight:600; cursor:pointer; color:#333; transition:all 0.15s; }
+.google-btn:hover { background:#f5f5f5; border-color:#bbb; }
+.google-btn img { width:20px; height:20px; }
+.login-status { margin-top:14px; font-size:13px; color:#888; min-height:20px; }
+.user-info { display:flex; align-items:center; gap:8px; }
+.user-info img { width:28px; height:28px; border-radius:50%; }
+.user-info span { font-size:12px; opacity:0.85; }
+.logout-btn { background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; color:white; font-family:inherit; margin-left:8px; }
+.logout-btn:hover { background:rgba(255,255,255,0.3); }
+.sync-indicator { font-size:11px; opacity:0.7; margin-left:4px; }
+#config-warning { background:#fff3cd; border:1px solid #ffc107; border-radius:10px; padding:14px; margin-bottom:16px; font-size:13px; color:#856404; display:none; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f6f4; color: #1a1a1a; font-size: 14px; }
+.topbar { background: #0F6E56; color: white; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.topbar h1 { font-size: 20px; font-weight: 700; font-family: 'Playfair Display', serif; letter-spacing: 0.5px; }
+.topbar .sub { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+.nav { display: flex; background: white; border-bottom: 1px solid #e0e0e0; overflow-x: auto; position: sticky; top: 56px; z-index: 99; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.nav::-webkit-scrollbar { display: none; }
+.nav button { padding: 11px 14px; font-size: 13px; border: none; background: none; cursor: pointer; color: #666; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.15s; font-family: inherit; }
+.nav button.active { color: #0F6E56; border-bottom-color: #0F6E56; font-weight: 600; }
+.nav button:hover:not(.active) { background: #f5f5f5; color: #333; }
+.section { display: none; padding: 14px; max-width: 900px; margin: 0 auto; }
+.section.active { display: block; }
+.cards-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.metric { background: white; border-radius: 10px; padding: 12px; border: 1px solid #e8e8e8; }
+.metric .lbl { font-size: 11px; color: #888; margin-bottom: 4px; }
+.metric .val { font-size: 18px; font-weight: 700; }
+.metric .val.green { color: #0F6E56; }
+.metric .val.red { color: #c0392b; }
+.metric .val.blue { color: #1a6fa8; }
+.metric .val.amber { color: #b8760a; }
+.form-card { background: white; border: 1px solid #e8e8e8; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.form-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #222; display: flex; align-items: center; gap: 6px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+.form-row.full { grid-template-columns: 1fr; }
+@media(max-width: 600px) { .form-row, .form-row.three { grid-template-columns: 1fr; } }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: #666; font-weight: 500; }
+.field input, .field select { padding: 9px 11px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; color: #1a1a1a; font-size: 13px; font-family: inherit; transition: border 0.15s; }
+.field input:focus, .field select:focus { outline: none; border-color: #0F6E56; background: white; box-shadow: 0 0 0 3px rgba(15,110,86,0.1); }
+.btn { padding: 9px 18px; border-radius: 8px; font-size: 13px; cursor: pointer; border: 1px solid; font-family: inherit; font-weight: 600; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: #0F6E56; color: white; border-color: #0F6E56; }
+.btn-primary:hover { background: #085041; }
+.btn-danger { background: transparent; color: #c0392b; border-color: #e8c4c0; }
+.btn-danger:hover { background: #fdf0ee; }
+.btn-success { background: transparent; color: #0F6E56; border-color: #a8d5c5; font-size: 12px; padding: 4px 10px; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 500px; }
+th { background: #f8f9f8; padding: 9px 10px; text-align: left; font-weight: 600; color: #555; font-size: 12px; border-bottom: 1px solid #e8e8e8; white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #f9fbf9; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.badge-green { background: #d4edda; color: #1a6b35; }
+.badge-red { background: #fde8e8; color: #c0392b; }
+.badge-amber { background: #fef3d0; color: #9a6700; }
+.badge-blue { background: #ddeeff; color: #1a5fa8; }
+.search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+.search-bar input { flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; color: #1a1a1a; font-size: 13px; font-family: inherit; }
+.search-bar input:focus { outline: none; border-color: #0F6E56; }
+.empty { text-align: center; padding: 28px; color: #aaa; font-size: 13px; }
+.credit-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid #f0f0f0; }
+.credit-row:last-child { border-bottom: none; }
+.alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; border: 1px solid; }
+.alert-green { background: #eafaf1; color: #1a6b35; border-color: #a8dfc0; }
+.alert-red { background: #fde8e8; color: #c0392b; border-color: #f5b5b5; }
+.alert-amber { background: #fef9e7; color: #9a6700; border-color: #f5d79e; }
+.tabs-inner { display: flex; gap: 8px; margin-bottom: 14px; }
+.tab-inner { padding: 7px 16px; border-radius: 99px; font-size: 13px; cursor: pointer; border: 1px solid #ddd; background: transparent; color: #666; font-family: inherit; font-weight: 500; transition: all 0.15s; }
+.tab-inner.active { background: #0F6E56; color: white; border-color: #0F6E56; }
+.export-btn { display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); border-radius: 8px; font-size: 13px; cursor: pointer; color: white; font-family: inherit; font-weight: 600; transition: all 0.15s; }
+.export-btn:hover { background: rgba(255,255,255,0.3); }
+.profit-positive { color: #0F6E56; font-weight: 600; }
+.profit-negative { color: #c0392b; font-weight: 600; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: white; padding: 10px 20px; border-radius: 99px; font-size: 13px; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.mark-paid-btn { font-size: 12px; padding: 3px 10px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div style="font-size:48px;margin-bottom:8px;">⚗️</div>
+    <h2>Hassan Chemicals</h2>
+    <p>Business data cloud mein save karne ke liye<br>apne Google account se login karein</p>
+    <div id="config-warning">
+      ⚠️ <strong>Firebase Config missing hai!</strong><br>
+      Neeche script mein apna <code>firebaseConfig</code> paste karein.
+    </div>
+    <button class="google-btn" onclick="signInWithGoogle()">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+      Google se Login karein
+    </button>
+    <div class="login-status" id="login-status"></div>
+  </div>
+</div>
+
+<!-- MAIN APP (hidden until login) -->
+<div id="main-app" style="display:none;">
+
+<div class="topbar">
+  <div>
+    <h1>⚗️ Hassan Chemicals</h1>
+    <div class="sub" id="today-date"></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+    <span class="sync-indicator" id="sync-status">☁️ Synced</span>
+    <div class="user-info" id="user-info"></div>
+    <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="logout-btn" onclick="signOut()">Logout</button>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="active" onclick="showSection('dashboard',this)">📊 Dashboard</button>
+  <button onclick="showSection('purchase',this)">🛒 Purchase</button>
+  <button onclick="showSection('sale',this)">🧾 Sale</button>
+  <button onclick="showSection('stock',this)">📦 Stock</button>
+  <button onclick="showSection('credit',this)">💳 Credit</button>
+  <button onclick="showSection('expenses',this)">💸 Expenses</button>
+  <button onclick="showSection('report',this)">📈 Report</button>
+</div>
+
+<!-- DASHBOARD -->
+<div class="section active" id="sec-dashboard">
+  <div class="cards-row" id="dash-cards"></div>
+  <div class="form-card">
+    <h3>📅 Today's Activity</h3>
+    <div id="today-activity"><div class="empty">No activity recorded yet</div></div>
+  </div>
+  <div class="form-card">
+    <h3>⚠️ Low Stock Items</h3>
+    <div id="low-stock-list"><div class="empty">All items are well-stocked ✓</div></div>
+  </div>
+</div>
+
+<!-- PURCHASE -->
+<div class="section" id="sec-purchase">
+  <div class="form-card">
+    <h3>🛒 Add New Purchase</h3>
+    <div class="form-row three">
+      <div class="field"><label>Vendor Name *</label><input id="p-vendor" placeholder="e.g. Ali Brothers" /></div>
+      <div class="field"><label>Chemical Name *</label><input id="p-item" placeholder="e.g. Sulfuric Acid" /></div>
+      <div class="field"><label>Quantity *</label><input id="p-qty" type="number" min="0" placeholder="e.g. 50" /></div>
+    </div>
+    <div class="form-row three">
+      <div class="field"><label>Unit</label><input id="p-unit" placeholder="kg / L / pcs" /></div>
+      <div class="field"><label>Rate per Unit (Rs) *</label><input id="p-price" type="number" min="0" placeholder="e.g. 200" /></div>
+      <div class="field"><label>Date *</label><input id="p-date" type="date" /></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Payment Status</label>
+        <select id="p-payment">
+          <option value="paid">✅ Paid</option>
+          <option value="credit">⏳ Credit (Pending)</option>
+        </select>
+      </div>
+      <div class="field"><label>Note (optional)</label><input id="p-note" placeholder="add a note..." /></div>
+    </div>
+    <button class="btn btn-primary" onclick="addPurchase()">+ Save Purchase</button>
+  </div>
+  <div class="form-card">
+    <h3>📋 Purchase History</h3>
+    <div class="search-bar">
+      <input placeholder="🔍 Search vendor or chemical..." oninput="filterTable('purchase-table',this.value)" />
+    </div>
+    <div class="table-wrap">
+      <table id="purchase-table">
+        <thead><tr><th>Date</th><th>Vendor</th><th>Chemical</th><th>Qty</th><th>Rate</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="purchase-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SALE -->
+<div class="section" id="sec-sale">
+  <div class="form-card">
+    <h3>🧾 Add New Sale</h3>
+    <div class="form-row three">
+      <div class="field"><label>Customer Name *</label><input id="s-customer" placeholder="e.g. Raza Traders" /></div>
+      <div class="field"><label>Chemical *</label>
+        <select id="s-item"><option value="">-- Select Chemical --</option></select>
+      </div>
+      <div class="field"><label>Quantity *</label><input id="s-qty" type="number" min="0" placeholder="e.g. 10" /></div>
+    </div>
+    <div class="form-row three">
+      <div class="field"><label>Sale Rate per Unit (Rs) *</label><input id="s-price" type="number" min="0" placeholder="e.g. 250" /></div>
+      <div class="field"><label>Date *</label><input id="s-date" type="date" /></div>
+      <div class="field"><label>Payment Status</label>
+        <select id="s-payment">
+          <option value="paid">✅ Paid</option>
+          <option value="credit">⏳ Credit</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row full">
+      <div class="field"><label>Note (optional)</label><input id="s-note" placeholder="add a note..." /></div>
+    </div>
+    <button class="btn btn-primary" onclick="addSale()">+ Save Sale</button>
+  </div>
+  <div class="form-card">
+    <h3>📋 Sale History</h3>
+    <div class="search-bar">
+      <input placeholder="🔍 Search customer or chemical..." oninput="filterTable('sale-table',this.value)" />
+    </div>
+    <div class="table-wrap">
+      <table id="sale-table">
+        <thead><tr><th>Date</th><th>Customer</th><th>Chemical</th><th>Qty</th><th>Rate</th><th>Total</th><th>Profit</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="sale-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- STOCK -->
+<div class="section" id="sec-stock">
+  <div class="form-card">
+    <h3>📦 Stock List</h3>
+    <div id="stock-alert"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Chemical</th><th>Unit</th><th>Purchased</th><th>Sold</th><th>Remaining Stock</th><th>Avg Cost</th><th>Status</th></tr></thead>
+        <tbody id="stock-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- UDHAAR -->
+<div class="section" id="sec-credit">
+  <div class="tabs-inner">
+    <button class="tab-inner active" onclick="showCreditTab('vendor',this)">🔴 Payable to Vendors</button>
+    <button class="tab-inner" onclick="showCreditTab('customer',this)">🟢 Receivable from Customers</button>
+  </div>
+  <div id="credit-vendor">
+    <div class="form-card" id="vendor-credit-list"></div>
+  </div>
+  <div id="credit-customer" style="display:none">
+    <div class="form-card" id="customer-credit-list"></div>
+  </div>
+</div>
+
+<!-- REPORT -->
+<div class="section" id="sec-report">
+  <div class="form-card">
+    <h3>📅 Select Date Range</h3>
+    <div class="form-row">
+      <div class="field"><label>From</label><input id="r-from" type="date" oninput="renderReport()" /></div>
+      <div class="field"><label>To</label><input id="r-to" type="date" oninput="renderReport()" /></div>
+    </div>
+  </div>
+  <div class="cards-row" id="report-cards"></div>
+  <div class="form-card">
+    <h3>🧪 Top Chemicals</h3>
+    <div class="table-wrap">
+      <table><thead><tr><th>Chemical</th><th>Qty Sold</th><th>Revenue (Rs)</th><th>Profit (Rs)</th></tr></thead>
+      <tbody id="report-items"></tbody></table>
+    </div>
+  </div>
+  <div class="form-card">
+    <h3>👥 Top Customers</h3>
+    <div class="table-wrap">
+      <table><thead><tr><th>Customer</th><th>Orders</th><th>Total (Rs)</th><th>Credit Due (Rs)</th></tr></thead>
+      <tbody id="report-customers"></tbody></table>
+    </div>
+  </div>
+  <div class="form-card">
+    <h3>🏭 Top Vendors</h3>
+    <div class="table-wrap">
+      <table><thead><tr><th>Vendor</th><th>Orders</th><th>Total (Rs)</th><th>Credit (Rs)</th></tr></thead>
+      <tbody id="report-vendors"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- EXPENSES -->
+<div class="section" id="sec-expenses">
+  <div class="form-card">
+    <h3>💸 Add New Expense</h3>
+    <div class="form-row three">
+      <div class="field">
+        <label>Expense Type</label>
+        <select id="e-type" onchange="toggleExpenseProduct()">
+          <option value="general">📋 General Expense</option>
+          <option value="product">🧪 Product-Wise Expense</option>
+        </select>
+      </div>
+      <div class="field" id="e-product-field" style="display:none">
+        <label>Product / Chemical</label>
+        <select id="e-product"><option value="">-- Select Chemical --</option></select>
+      </div>
+      <div class="field">
+        <label>Category *</label>
+        <select id="e-category">
+          <option value="Transport">🚛 Transport / Delivery</option>
+          <option value="Labor">👷 Labor / Mazdoori</option>
+          <option value="Packaging">📦 Packaging</option>
+          <option value="Storage">🏭 Storage / Godown</option>
+          <option value="Electricity">💡 Electricity</option>
+          <option value="Fuel">⛽ Fuel</option>
+          <option value="Rent">🏢 Rent</option>
+          <option value="Other">🔧 Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row three">
+      <div class="field">
+        <label>Amount (Rs) *</label>
+        <input id="e-amount" type="number" min="0" placeholder="e.g. 500" />
+      </div>
+      <div class="field">
+        <label>Date *</label>
+        <input id="e-date" type="date" />
+      </div>
+      <div class="field">
+        <label>Description (optional)</label>
+        <input id="e-desc" placeholder="e.g. Ali Transport wala" />
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="addExpense()">+ Save Expense</button>
+  </div>
+
+  <div class="form-card">
+    <h3>📋 Expense History</h3>
+    <div class="tabs-inner">
+      <button class="tab-inner active" onclick="showExpenseTab('all',this)">All</button>
+      <button class="tab-inner" onclick="showExpenseTab('general',this)">📋 General</button>
+      <button class="tab-inner" onclick="showExpenseTab('product',this)">🧪 Product-Wise</button>
+    </div>
+    <div class="search-bar">
+      <input placeholder="🔍 Search expense..." oninput="filterTable('expense-table',this.value)" />
+    </div>
+    <div class="table-wrap">
+      <table id="expense-table">
+        <thead><tr><th>Date</th><th>Type</th><th>Product</th><th>Category</th><th>Amount</th><th>Description</th><th>Action</th></tr></thead>
+        <tbody id="expense-body"></tbody>
+      </table>
+    </div>
+    <div id="expense-total" style="padding:10px 0;font-weight:700;color:#c0392b;font-size:14px;text-align:right;"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+</div><!-- end main-app -->
+
+<script>
+// ============================================================
+// 🔥 FIREBASE CONFIG — Yahan apna config paste karein
+// Firebase Console → Project Settings → Your apps → Web app
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyDGakGmU_jSpdH2qVmFB3gb4IN8ItzDWB4",
+  authDomain: "hashuchem-pvt-ltd.firebaseapp.com",
+  databaseURL: "https://hashuchem-pvt-ltd-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "hashuchem-pvt-ltd",
+  storageBucket: "hashuchem-pvt-ltd.firebasestorage.app",
+  messagingSenderId: "840767517675",
+  appId: "1:840767517675:web:e9cee8c5a8bc1c95fd1fae",
+  measurementId: "G-1WDHZMGW7P"
+};
+// ============================================================
+
+// Check if config is filled
+const configFilled = firebaseConfig.apiKey !== "YOUR_API_KEY";
+if (!configFilled) {
+  document.getElementById('config-warning').style.display = 'block';
+}
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+let currentUser = null;
+let dbRef = null;
+
+// ---- AUTH ----
+function signInWithGoogle() {
+  if (!configFilled) {
+    document.getElementById('login-status').textContent = '❌ Pehle firebaseConfig fill karein!';
+    return;
+  }
+  document.getElementById('login-status').textContent = '⏳ Login ho raha hai...';
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch(err => {
+    document.getElementById('login-status').textContent = '❌ Error: ' + err.message;
+  });
+}
+
+function signOut() {
+  auth.signOut();
+}
+
+auth.onAuthStateChanged(user => {
+  if (user) {
+    currentUser = user;
+    dbRef = db.ref('users/' + user.uid + '/chem_biz_v2');
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = 'block';
+    document.getElementById('user-info').innerHTML = `
+      <img src="${user.photoURL || ''}" onerror="this.style.display='none'" />
+      <span>${user.displayName || user.email}</span>`;
+    loadFromFirebase();
+  } else {
+    currentUser = null;
+    dbRef = null;
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('main-app').style.display = 'none';
+  }
+});
+
+// ---- DATA ----
+let data = { purchases: [], sales: [], expenses: [] };
+const today = new Date().toISOString().split('T')[0];
+
+function loadFromFirebase() {
+  document.getElementById('sync-status').textContent = '⏳ Loading...';
+  dbRef.once('value').then(snapshot => {
+    const val = snapshot.val();
+    if (val) {
+      data = val;
+      if (!data.purchases) data.purchases = [];
+      if (!data.sales) data.sales = [];
+      if (!data.expenses) data.expenses = [];
+    } else {
+      data = { purchases: [], sales: [], expenses: [] };
+    }
+    document.getElementById('sync-status').textContent = '☁️ Synced';
+    initUI();
+  }).catch(err => {
+    document.getElementById('sync-status').textContent = '❌ Load error';
+    console.error(err);
+  });
+}
+
+function save() {
+  document.getElementById('sync-status').textContent = '⏳ Saving...';
+  dbRef.set(data).then(() => {
+    document.getElementById('sync-status').textContent = '☁️ Synced';
+  }).catch(err => {
+    document.getElementById('sync-status').textContent = '❌ Save error';
+    showToast('⚠️ Save failed: ' + err.message);
+  });
+}
+
+function initUI() {
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-PK', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('p-date').value = today;
+  document.getElementById('s-date').value = today;
+  document.getElementById('e-date').value = today;
+  document.getElementById('r-from').value = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+  document.getElementById('r-to').value = today;
+  renderDashboard();
+  renderPurchases();
+  renderSales();
+}
+
+function fmtNum(n) { return Math.round(n).toLocaleString('en-PK'); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function showSection(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'stock') renderStock();
+  if (id === 'sale') { populateItemDropdown(); renderSales(); }
+  if (id === 'credit') renderCredit();
+  if (id === 'expenses') { populateExpenseProductDropdown(); renderExpenses(); }
+  if (id === 'report') renderReport();
+  if (id === 'purchase') renderPurchases();
+}
+
+function addPurchase() {
+  const vendor = document.getElementById('p-vendor').value.trim();
+  const item = document.getElementById('p-item').value.trim();
+  const qty = parseFloat(document.getElementById('p-qty').value);
+  const unit = document.getElementById('p-unit').value.trim() || 'kg';
+  const price = parseFloat(document.getElementById('p-price').value);
+  const date = document.getElementById('p-date').value;
+  const payment = document.getElementById('p-payment').value;
+  const note = document.getElementById('p-note').value.trim();
+  if (!vendor || !item || !qty || !price || !date) { showToast('⚠️ Please fill all required fields'); return; }
+  data.purchases.push({ id: Date.now(), vendor, item, qty, unit, price, date, payment, note, total: qty * price });
+  save();
+  ['p-vendor','p-item','p-qty','p-price','p-note'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('p-unit').value = '';
+  renderPurchases();
+  showToast('✅ Purchase saved successfully!');
+}
+
+function markPurchasePaid(id) {
+  const p = data.purchases.find(x => x.id === id);
+  if (p) { p.payment = 'paid'; save(); renderPurchases(); renderCredit(); showToast('✅ Marked as paid'); }
+}
+
+function renderPurchases() {
+  const tbody = document.getElementById('purchase-body');
+  if (!data.purchases.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">No purchases yet — add one above</td></tr>'; return; }
+  tbody.innerHTML = [...data.purchases].reverse().map(p => `
+    <tr>
+      <td>${p.date}</td><td><strong>${p.vendor}</strong></td><td>${p.item}</td>
+      <td>${p.qty} ${p.unit}</td>
+      <td>Rs ${fmtNum(p.price)}</td>
+      <td><strong>Rs ${fmtNum(p.total)}</strong></td>
+      <td><span class="badge ${p.payment === 'paid' ? 'badge-green' : 'badge-amber'}">${p.payment === 'paid' ? '✅ Paid' : '⏳ Credit'}</span></td>
+      <td style="display:flex;gap:6px;align-items:center;">
+        ${p.payment === 'credit' ? `<button class="btn btn-success btn-sm" onclick="markPurchasePaid(${p.id})">Mark Paid ✓</button>` : ''}
+        <button class="btn btn-danger btn-sm" onclick="deletePurchase(${p.id})">🗑</button>
+      </td>
+    </tr>`).join('');
+}
+
+function deletePurchase(id) {
+  if (confirm('Delete this record?')) { data.purchases = data.purchases.filter(p => p.id !== id); save(); renderPurchases(); showToast('🗑 Record deleted'); }
+}
+
+function addSale() {
+  const customer = document.getElementById('s-customer').value.trim();
+  const item = document.getElementById('s-item').value;
+  const qty = parseFloat(document.getElementById('s-qty').value);
+  const price = parseFloat(document.getElementById('s-price').value);
+  const date = document.getElementById('s-date').value;
+  const payment = document.getElementById('s-payment').value;
+  const note = document.getElementById('s-note').value.trim();
+  if (!customer || !item || !qty || !price || !date) { showToast('⚠️ Please fill all required fields'); return; }
+  const stock = getStock();
+  const s = stock[item];
+  if (!s || s.remaining < qty) { showToast(`⚠️ Insufficient stock! Only ${s ? s.remaining.toFixed(1) : 0} remaining.`); return; }
+  const avgCost = s.avgCost || 0;
+  const profit = (price - avgCost) * qty;
+  data.sales.push({ id: Date.now(), customer, item, qty, unit: s.unit, price, date, payment, note, total: qty * price, profit: Math.round(profit) });
+  save();
+  ['s-customer','s-qty','s-price','s-note'].forEach(id => document.getElementById(id).value = '');
+  renderSales();
+  populateItemDropdown();
+  showToast('✅ Sale saved successfully!');
+}
+
+function markSalePaid(id) {
+  const s = data.sales.find(x => x.id === id);
+  if (s) { s.payment = 'paid'; save(); renderSales(); renderCredit(); showToast('✅ Marked as paid'); }
+}
+
+function renderSales() {
+  const tbody = document.getElementById('sale-body');
+  if (!data.sales.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty">No sales yet — add one above</td></tr>'; return; }
+  tbody.innerHTML = [...data.sales].reverse().map(s => `
+    <tr>
+      <td>${s.date}</td><td><strong>${s.customer}</strong></td><td>${s.item}</td>
+      <td>${s.qty} ${s.unit || ''}</td>
+      <td>Rs ${fmtNum(s.price)}</td>
+      <td><strong>Rs ${fmtNum(s.total)}</strong></td>
+      <td class="${s.profit >= 0 ? 'profit-positive' : 'profit-negative'}">Rs ${fmtNum(s.profit)}</td>
+      <td><span class="badge ${s.payment === 'paid' ? 'badge-green' : 'badge-amber'}">${s.payment === 'paid' ? '✅ Paid' : '⏳ Credit'}</span></td>
+      <td style="display:flex;gap:6px;align-items:center;">
+        ${s.payment === 'credit' ? `<button class="btn btn-success btn-sm" onclick="markSalePaid(${s.id})">Mark Paid ✓</button>` : ''}
+        <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">🗑</button>
+      </td>
+    </tr>`).join('');
+}
+
+function deleteSale(id) {
+  if (confirm('Delete this record?')) { data.sales = data.sales.filter(s => s.id !== id); save(); renderSales(); showToast('🗑 Record deleted'); }
+}
+
+function getStock() {
+  const stock = {};
+  data.purchases.forEach(p => {
+    if (!stock[p.item]) stock[p.item] = { purchased: 0, sold: 0, remaining: 0, totalCost: 0, unit: p.unit, avgCost: 0 };
+    stock[p.item].purchased += p.qty;
+    stock[p.item].totalCost += p.total;
+    stock[p.item].avgCost = stock[p.item].totalCost / stock[p.item].purchased;
+  });
+  data.sales.forEach(s => {
+    if (!stock[s.item]) stock[s.item] = { purchased: 0, sold: 0, remaining: 0, totalCost: 0, unit: s.unit || '', avgCost: 0 };
+    stock[s.item].sold += s.qty;
+  });
+  Object.keys(stock).forEach(k => { stock[k].remaining = stock[k].purchased - stock[k].sold; });
+  return stock;
+}
+
+function renderStock() {
+  const stock = getStock();
+  const tbody = document.getElementById('stock-body');
+  const keys = Object.keys(stock);
+  if (!keys.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Add a purchase first to see stock</td></tr>'; return; }
+  let lowCount = 0;
+  tbody.innerHTML = keys.map(k => {
+    const s = stock[k];
+    let status = '', badge = '';
+    if (s.remaining <= 0) { status = '❌ Out of Stock'; badge = 'badge-red'; lowCount++; }
+    else if (s.remaining < 10) { status = '⚠️ Low Stock'; badge = 'badge-amber'; lowCount++; }
+    else { status = '✅ In Stock'; badge = 'badge-green'; }
+    return `<tr>
+      <td><strong>${k}</strong></td><td>${s.unit}</td>
+      <td>${s.purchased.toFixed(1)}</td><td>${s.sold.toFixed(1)}</td>
+      <td><strong>${s.remaining.toFixed(1)}</strong></td>
+      <td>Rs ${fmtNum(s.avgCost)}</td>
+      <td><span class="badge ${badge}">${status}</span></td>
+    </tr>`;
+  }).join('');
+  const alertDiv = document.getElementById('stock-alert');
+  alertDiv.innerHTML = lowCount ? `<div class="alert alert-red">⚠️ ${lowCount} item(s) are low or out of stock</div>` : '';
+}
+
+function populateItemDropdown() {
+  const stock = getStock();
+  const sel = document.getElementById('s-item');
+  const keys = Object.keys(stock).filter(k => stock[k].remaining > 0);
+  sel.innerHTML = '<option value="">-- Select Chemical --</option>' + keys.map(k => `<option value="${k}">${k} (${stock[k].remaining.toFixed(1)} ${stock[k].unit} available)</option>`).join('');
+}
+
+function renderCredit() {
+  const vendorCredit = {}, customerCredit = {};
+  data.purchases.filter(p => p.payment === 'credit').forEach(p => {
+    if (!vendorCredit[p.vendor]) vendorCredit[p.vendor] = { amount: 0, count: 0 };
+    vendorCredit[p.vendor].amount += p.total; vendorCredit[p.vendor].count++;
+  });
+  data.sales.filter(s => s.payment === 'credit').forEach(s => {
+    if (!customerCredit[s.customer]) customerCredit[s.customer] = { amount: 0, count: 0 };
+    customerCredit[s.customer].amount += s.total; customerCredit[s.customer].count++;
+  });
+  const vEl = document.getElementById('vendor-credit-list');
+  const vKeys = Object.keys(vendorCredit);
+  const vTotal = vKeys.reduce((a, k) => a + vendorCredit[k].amount, 0);
+  if (!vKeys.length) { vEl.innerHTML = '<h3>🔴 Payable to Vendors</h3><div class="empty">No vendor credit pending ✓</div>'; }
+  else {
+    vEl.innerHTML = `<h3>🔴 Payable to Vendors</h3>
+    <div class="alert alert-red" style="margin-bottom:12px;">Total payable: <strong>Rs ${fmtNum(vTotal)}</strong></div>` +
+    vKeys.map(v => `<div class="credit-row">
+      <div><strong>${v}</strong><br><span style="font-size:12px;color:#888">${vendorCredit[v].count} transactions</span></div>
+      <div style="text-align:right"><span style="font-size:18px;font-weight:700;color:#c0392b">Rs ${fmtNum(vendorCredit[v].amount)}</span><br><span style="font-size:11px;color:#888">payable</span></div>
+    </div>`).join('');
+  }
+  const cEl = document.getElementById('customer-credit-list');
+  const cKeys = Object.keys(customerCredit);
+  const cTotal = cKeys.reduce((a, k) => a + customerCredit[k].amount, 0);
+  if (!cKeys.length) { cEl.innerHTML = '<h3>🟢 Receivable from Customers</h3><div class="empty">No customer credit pending ✓</div>'; }
+  else {
+    cEl.innerHTML = `<h3>🟢 Receivable from Customers</h3>
+    <div class="alert alert-green" style="margin-bottom:12px;">Total receivable: <strong>Rs ${fmtNum(cTotal)}</strong></div>` +
+    cKeys.map(c => `<div class="credit-row">
+      <div><strong>${c}</strong><br><span style="font-size:12px;color:#888">${customerCredit[c].count} transactions</span></div>
+      <div style="text-align:right"><span style="font-size:18px;font-weight:700;color:#0F6E56">Rs ${fmtNum(customerCredit[c].amount)}</span><br><span style="font-size:11px;color:#888">receivable</span></div>
+    </div>`).join('');
+  }
+}
+
+function showCreditTab(tab, btn) {
+  document.querySelectorAll('.tab-inner').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('credit-vendor').style.display = tab === 'vendor' ? 'block' : 'none';
+  document.getElementById('credit-customer').style.display = tab === 'customer' ? 'block' : 'none';
+}
+
+function toggleExpenseProduct() {
+  const type = document.getElementById('e-type').value;
+  document.getElementById('e-product-field').style.display = type === 'product' ? 'flex' : 'none';
+}
+
+function populateExpenseProductDropdown() {
+  const stock = getStock();
+  const sel = document.getElementById('e-product');
+  const keys = Object.keys(stock);
+  sel.innerHTML = '<option value="">-- Select Chemical --</option>' + keys.map(k => `<option value="${k}">${k}</option>`).join('');
+}
+
+function addExpense() {
+  const type = document.getElementById('e-type').value;
+  const product = type === 'product' ? document.getElementById('e-product').value : '';
+  const category = document.getElementById('e-category').value;
+  const amount = parseFloat(document.getElementById('e-amount').value);
+  const date = document.getElementById('e-date').value;
+  const desc = document.getElementById('e-desc').value.trim();
+  if (!amount || !date || !category) { showToast('⚠️ Amount aur Date zaroor bharein'); return; }
+  if (type === 'product' && !product) { showToast('⚠️ Product select karein'); return; }
+  data.expenses.push({ id: Date.now(), type, product, category, amount, date, desc });
+  save();
+  document.getElementById('e-amount').value = '';
+  document.getElementById('e-desc').value = '';
+  renderExpenses();
+  renderDashboard();
+  showToast('✅ Expense save ho gaya!');
+}
+
+function deleteExpense(id) {
+  if (confirm('Is expense ko delete karein?')) {
+    data.expenses = data.expenses.filter(e => e.id !== id);
+    save(); renderExpenses(); renderDashboard(); showToast('🗑 Expense delete ho gaya');
+  }
+}
+
+let currentExpenseTab = 'all';
+function showExpenseTab(tab, btn) {
+  currentExpenseTab = tab;
+  document.querySelectorAll('#sec-expenses .tab-inner').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderExpenses();
+}
+
+function renderExpenses() {
+  const tbody = document.getElementById('expense-body');
+  let list = [...data.expenses].reverse();
+  if (currentExpenseTab === 'general') list = list.filter(e => e.type === 'general');
+  if (currentExpenseTab === 'product') list = list.filter(e => e.type === 'product');
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Koi expense nahi mila</td></tr>'; document.getElementById('expense-total').textContent = ''; return; }
+  tbody.innerHTML = list.map(e => `
+    <tr>
+      <td>${e.date}</td>
+      <td><span class="badge ${e.type === 'product' ? 'badge-blue' : 'badge-amber'}">${e.type === 'product' ? '🧪 Product' : '📋 General'}</span></td>
+      <td>${e.product || '—'}</td>
+      <td>${e.category}</td>
+      <td><strong style="color:#c0392b">Rs ${fmtNum(e.amount)}</strong></td>
+      <td style="color:#888">${e.desc || '—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteExpense(${e.id})">🗑</button></td>
+    </tr>`).join('');
+  const total = list.reduce((a, b) => a + b.amount, 0);
+  document.getElementById('expense-total').textContent = `Total Expenses: Rs ${fmtNum(total)}`;
+}
+
+function getTotalExpenses() {
+  return data.expenses.reduce((a, b) => a + b.amount, 0);
+}
+
+function renderDashboard() {
+  const totalPurchase = data.purchases.reduce((a, b) => a + b.total, 0);
+  const totalSale = data.sales.reduce((a, b) => a + b.total, 0);
+  const totalProfit = data.sales.reduce((a, b) => a + b.profit, 0);
+  const totalExpenses = getTotalExpenses();
+  const netProfitAfterExp = totalProfit - totalExpenses;
+  const vendorCredit = data.purchases.filter(p => p.payment === 'credit').reduce((a, b) => a + b.total, 0);
+  const customerCredit = data.sales.filter(s => s.payment === 'credit').reduce((a, b) => a + b.total, 0);
+  document.getElementById('dash-cards').innerHTML = `
+    <div class="metric"><div class="lbl">Total Purchases</div><div class="val blue">Rs ${fmtNum(totalPurchase)}</div></div>
+    <div class="metric"><div class="lbl">Total Sales</div><div class="val green">Rs ${fmtNum(totalSale)}</div></div>
+    <div class="metric"><div class="lbl">Gross Profit</div><div class="val ${totalProfit >= 0 ? 'green' : 'red'}">Rs ${fmtNum(totalProfit)}</div></div>
+    <div class="metric"><div class="lbl">Total Expenses</div><div class="val red">Rs ${fmtNum(totalExpenses)}</div></div>
+    <div class="metric"><div class="lbl">Net Profit (After Exp.)</div><div class="val ${netProfitAfterExp >= 0 ? 'green' : 'red'}">Rs ${fmtNum(netProfitAfterExp)}</div></div>
+    <div class="metric"><div class="lbl">Payable to Vendors</div><div class="val red">Rs ${fmtNum(vendorCredit)}</div></div>
+    <div class="metric"><div class="lbl">Receivable from Customers</div><div class="val green">Rs ${fmtNum(customerCredit)}</div></div>`;
+  const todayP = data.purchases.filter(p => p.date === today);
+  const todayS = data.sales.filter(s => s.date === today);
+  const actEl = document.getElementById('today-activity');
+  if (!todayP.length && !todayS.length) { actEl.innerHTML = '<div class="empty">No activity today</div>'; }
+  else {
+    actEl.innerHTML = [
+      ...todayP.map(p => `<div class="credit-row"><div>🛒 Purchase: <strong>${p.item}</strong> from ${p.vendor}</div><div style="color:#1a6fa8;font-weight:600;">Rs ${fmtNum(p.total)}</div></div>`),
+      ...todayS.map(s => `<div class="credit-row"><div>🧾 Sale: <strong>${s.item}</strong> to ${s.customer}</div><div style="color:#0F6E56;font-weight:600;">Rs ${fmtNum(s.total)}</div></div>`)
+    ].join('');
+  }
+  const stock = getStock();
+  const lowItems = Object.keys(stock).filter(k => stock[k].remaining < 10);
+  const lowEl = document.getElementById('low-stock-list');
+  if (!lowItems.length) { lowEl.innerHTML = '<div class="empty">All stock levels are healthy ✓</div>'; }
+  else { lowEl.innerHTML = lowItems.map(k => `<div class="credit-row"><div><strong>${k}</strong></div><div><span class="badge ${stock[k].remaining <= 0 ? 'badge-red' : 'badge-amber'}">${stock[k].remaining <= 0 ? '❌ Out of Stock' : stock[k].remaining.toFixed(1) + ' ' + stock[k].unit + ' remaining'}</span></div></div>`).join(''); }
+}
+
+function renderReport() {
+  const from = document.getElementById('r-from').value;
+  const to = document.getElementById('r-to').value;
+  const sales = data.sales.filter(s => s.date >= from && s.date <= to);
+  const purchases = data.purchases.filter(p => p.date >= from && p.date <= to);
+  const totalSale = sales.reduce((a, b) => a + b.total, 0);
+  const totalPurchase = purchases.reduce((a, b) => a + b.total, 0);
+  const totalProfit = sales.reduce((a, b) => a + b.profit, 0);
+  const expenses = data.expenses.filter(e => e.date >= from && e.date <= to);
+  const totalExpenses = expenses.reduce((a, b) => a + b.amount, 0);
+  const netProfitAfterExp = totalProfit - totalExpenses;
+  const profitMargin = totalSale > 0 ? ((netProfitAfterExp / totalSale) * 100).toFixed(1) : 0;
+  document.getElementById('report-cards').innerHTML = `
+    <div class="metric"><div class="lbl">Sale</div><div class="val green">Rs ${fmtNum(totalSale)}</div></div>
+    <div class="metric"><div class="lbl">Purchase</div><div class="val blue">Rs ${fmtNum(totalPurchase)}</div></div>
+    <div class="metric"><div class="lbl">Gross Profit</div><div class="val ${totalProfit >= 0 ? 'green' : 'red'}">Rs ${fmtNum(totalProfit)}</div></div>
+    <div class="metric"><div class="lbl">Total Expenses</div><div class="val red">Rs ${fmtNum(totalExpenses)}</div></div>
+    <div class="metric"><div class="lbl">Net Profit</div><div class="val ${netProfitAfterExp >= 0 ? 'green' : 'red'}">Rs ${fmtNum(netProfitAfterExp)}</div></div>
+    <div class="metric"><div class="lbl">Margin</div><div class="val ${netProfitAfterExp >= 0 ? 'green' : 'red'}">${profitMargin}%</div></div>
+    <div class="metric"><div class="lbl">Total Orders</div><div class="val">${sales.length}</div></div>`;
+  const items = {};
+  sales.forEach(s => {
+    if (!items[s.item]) items[s.item] = { qty: 0, revenue: 0, profit: 0 };
+    items[s.item].qty += s.qty; items[s.item].revenue += s.total; items[s.item].profit += s.profit;
+  });
+  const sortedItems = Object.entries(items).sort((a, b) => b[1].revenue - a[1].revenue);
+  document.getElementById('report-items').innerHTML = sortedItems.length
+    ? sortedItems.map(([k, v]) => `<tr><td><strong>${k}</strong></td><td>${v.qty.toFixed(1)}</td><td>Rs ${fmtNum(v.revenue)}</td><td class="${v.profit >= 0 ? 'profit-positive' : 'profit-negative'}">Rs ${fmtNum(v.profit)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No sales in this period</td></tr>';
+  const customers = {};
+  sales.forEach(s => {
+    if (!customers[s.customer]) customers[s.customer] = { orders: 0, total: 0, udhaar: 0 };
+    customers[s.customer].orders++; customers[s.customer].total += s.total;
+    if (s.payment === 'credit') customers[s.customer].udhaar += s.total;
+  });
+  const sortedC = Object.entries(customers).sort((a, b) => b[1].total - a[1].total);
+  document.getElementById('report-customers').innerHTML = sortedC.length
+    ? sortedC.map(([k, v]) => `<tr><td><strong>${k}</strong></td><td>${v.orders}</td><td>Rs ${fmtNum(v.total)}</td><td style="color:${v.udhaar > 0 ? '#c0392b' : '#0F6E56'};font-weight:600;">Rs ${fmtNum(v.udhaar)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No customers found</td></tr>';
+  const vendors = {};
+  purchases.forEach(p => {
+    if (!vendors[p.vendor]) vendors[p.vendor] = { orders: 0, total: 0, credit: 0 };
+    vendors[p.vendor].orders++; vendors[p.vendor].total += p.total;
+    if (p.payment === 'credit') vendors[p.vendor].credit += p.total;
+  });
+  const sortedV = Object.entries(vendors).sort((a, b) => b[1].total - a[1].total);
+  document.getElementById('report-vendors').innerHTML = sortedV.length
+    ? sortedV.map(([k, v]) => `<tr><td><strong>${k}</strong></td><td>${v.orders}</td><td>Rs ${fmtNum(v.total)}</td><td style="color:${v.credit > 0 ? '#c0392b' : '#0F6E56'};font-weight:600;">Rs ${fmtNum(v.credit)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No vendors found</td></tr>';
+}
+
+function filterTable(tableId, query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll(`#${tableId} tbody tr`).forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function exportCSV() {
+  const rows = [['Type','Date','Party','Chemical','Qty','Unit','Rate','Total','Profit','Payment','Note']];
+  data.purchases.forEach(p => rows.push(['Purchase', p.date, p.vendor, p.item, p.qty, p.unit, p.price, p.total, '', p.payment, p.note]));
+  data.sales.forEach(s => rows.push(['Sale', s.date, s.customer, s.item, s.qty, s.unit || '', s.price, s.total, s.profit, s.payment, s.note]));
+  data.expenses.forEach(e => rows.push(['Expense', e.date, '', e.product || '', '', '', '', e.amount, '', e.type, e.category + (e.desc ? ' - ' + e.desc : '')]));
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csv);
+  a.download = `chemical_business_${today}.csv`;
+  a.click();
+  showToast('📥 CSV downloading...');
+}
+</script>
+</body>
+</html>
